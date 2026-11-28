@@ -1,37 +1,112 @@
-.hero-container .hero-wrapper {
+/* Override default EDS section constraints for full-bleed layout */
+main .hero-container {
+  padding: 0;
+}
+
+main .hero-container .hero-wrapper {
   max-width: unset;
   padding: 0;
 }
 
 .hero {
   position: relative;
-  padding: 40px 24px;
-  min-height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - var(--nav-height, 64px));
+  width: 100%;
+  overflow: hidden;
+  text-align: center;
 }
 
-.hero h1 {
-  max-width: 1200px;
-  margin-left: auto;
-  margin-right: auto;
-  color: var(--background-color);
-}
-
-.hero picture {
+/* Full-bleed background image */
+.hero .hero-bg {
   position: absolute;
-  z-index: -1;
   inset: 0;
-  object-fit: cover;
-  box-sizing: border-box;
+  z-index: 0;
 }
 
-.hero img {
-  object-fit: cover;
+.hero .hero-bg picture,
+.hero .hero-bg img {
+  display: block;
   width: 100%;
   height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
 }
 
-@media (width >= 900px) {
-  .hero {
-    padding: 40px 32px;
-  }
+/* Centered foreground content */
+.hero .hero-content {
+  position: relative;
+  z-index: 1;
+  max-width: 720px;
+  padding: 2rem 1.5rem;
+  color: #222;
+}
+
+.hero .hero-content h1,
+.hero .hero-content h2 {
+  margin: 0 0 1rem;
+  font-size: clamp(2.25rem, 5vw, 3.75rem);
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #1f1f1f;
+}
+
+.hero .hero-content p {
+  margin: 0 auto 2rem;
+  max-width: 620px;
+  font-size: clamp(0.95rem, 1.5vw, 1.1rem);
+  font-weight: 400;
+  line-height: 1.65;
+  color: #333;
+}
+
+/* Side-by-side buttons */
+.hero .hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.hero .hero-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 132px;
+  padding: 12px 24px;
+  font-size: 0.9rem;
+  font-weight: 400;
+  text-decoration: none;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+  margin: 0;
+}
+
+/* Primary green CTA */
+.hero .hero-btn-primary {
+  background-color: #00d15b;
+  color: #fff;
+}
+
+.hero .hero-btn-primary:hover,
+.hero .hero-btn-primary:focus-visible {
+  background-color: #00b84f;
+  color: #fff;
+}
+
+/* Secondary white CTA */
+.hero .hero-btn-secondary {
+  background-color: #fff;
+  color: #333;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+}
+
+.hero .hero-btn-secondary:hover,
+.hero .hero-btn-secondary:focus-visible {
+  background-color: #f5f5f5;
+  color: #111;
 }
