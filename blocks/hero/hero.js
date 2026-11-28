@@ -1,9 +1,20 @@
 export default function decorate(block) {
   const rows = [...block.children];
-  if (!rows.length) return;
-
   const picture = block.querySelector('picture');
   const contentWrapper = document.createElement('div');
+  if (!rows.length) return; if (picture) {
+    const img = picture.querySelector('img');
+    // Strip WebP <source> overrides if the authored asset is a GIF
+    if (img && img.src.includes('.gif')) {
+      picture.querySelectorAll('source').forEach((src) => src.remove());
+    }
+
+    const bgWrapper = document.createElement('div');
+    bgWrapper.className = 'hero-bg';
+    bgWrapper.append(picture);
+    block.append(bgWrapper);
+  }
+
   contentWrapper.className = 'hero-content';
 
   // Move all non-picture content into the centered content wrapper
