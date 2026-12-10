@@ -114,7 +114,6 @@ export default function decorate(block) {
     contentWrapper.append(actionsWrapper);
   }
 
-  // Rebuild block DOM cleanly
   block.textContent = '';
 
   if (picture) {
