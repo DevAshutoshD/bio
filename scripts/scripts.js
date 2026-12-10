@@ -74,6 +74,27 @@ function buildWidgetAutoBlocks(main) {
 }
 
 /**
+ * Appends a related-blogs section to blog article pages when none is authored.
+ * @param {Element} main The container element
+ */
+function buildRelatedBlogsAutoBlock(main) {
+  const { pathname } = window.location;
+  if (
+    !pathname.startsWith('/blogs/')
+    || pathname === '/blogs/'
+    || pathname === '/blogs/index'
+    || pathname === '/blogs/index.html'
+    || main.querySelector('.related-blogs')
+  ) {
+    return;
+  }
+
+  const section = document.createElement('div');
+  section.append(buildBlock('related-blogs', ''));
+  main.append(section);
+}
+
+/**
  * Builds all synthetic blocks in a container element.
  * @param {Element} main The container element
  */
@@ -97,6 +118,7 @@ function buildAutoBlocks(main) {
       });
     }
     buildWidgetAutoBlocks(main);
+    buildRelatedBlogsAutoBlock(main);
   } catch (error) {
     // eslint-disable-next-line no-console
     console.error('Auto Blocking failed', error);
