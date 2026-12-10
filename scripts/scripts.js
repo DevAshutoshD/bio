@@ -80,7 +80,8 @@ function buildWidgetAutoBlocks(main) {
 function buildRelatedBlogsAutoBlock(main) {
   const { pathname } = window.location;
   if (
-    !pathname.startsWith('/blogs/')
+    main !== document.querySelector('main')
+    || !pathname.startsWith('/blogs/')
     || pathname === '/blogs/'
     || pathname === '/blogs/index'
     || pathname === '/blogs/index.html'

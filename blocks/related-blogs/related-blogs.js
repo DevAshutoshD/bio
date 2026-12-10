@@ -1,8 +1,8 @@
 import { createOptimizedPicture, getMetadata, readBlockConfig } from '../../scripts/aem.js';
 
-const DEFAULT_INDEX_PATH = '/blogs/query-index.json';
 const DEFAULT_MAX_CARDS = 3;
 const DESCRIPTION_MAX_LENGTH = 140;
+const SITEMAP_FETCH_LIMIT = 12;
 
 /**
  * Strips trailing slashes from a URL pathname while keeping `/` intact.
@@ -59,7 +59,7 @@ function truncateText(text, maxLength) {
 function parseBlockOptions(block) {
   const config = readBlockConfig(block);
   const link = block.querySelector('a[href]');
-  let indexPath = config.index || config.source || DEFAULT_INDEX_PATH;
+  let indexPath = config.index || config.source || null;
   if (link) {
     try {
       indexPath = new URL(link.href, window.location.origin).pathname;
@@ -117,7 +117,7 @@ function createBlogCard(post, currentTagSet) {
 
   const imageWrapper = document.createElement('div');
   imageWrapper.className = 'related-blogs-card-image';
-  if (post.image) {
+  if (post.image && !post.image.includes('default-meta-image.png')) {
     const picture = createOptimizedPicture(post.image, post.title || '', false, [{ width: '600' }]);
     imageWrapper.append(picture);
   } else {
@@ -165,27 +165,124 @@ function createBlogCard(post, currentTagSet) {
 }
 
 /**
+ * Extracts blog post metadata by fetching and parsing an individual page's HTML.
+ * @param {string} pathname Blog post pathname
+ * @param {string} fallbackLastMod Fallback lastmod date string from sitemap
+ * @returns {Promise<object|null>}
+ */
+async function fetchBlogPageMeta(pathname, fallbackLastMod) {
+  try {
+    const resp = await fetch(pathname);
+    if (!resp.ok) return null;
+    const html = await resp.text();
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+    const title = (
+      doc.querySelector('meta[property="og:title"]')?.getAttribute('content')
+      || doc.querySelector('main h1')?.textContent
+      || doc.querySelector('title')?.textContent
+      || ''
+    ).trim();
+
+    const description = (
+      doc.querySelector('meta[name="description"]')?.getAttribute('content')
+      || doc.querySelector('meta[property="og:description"]')?.getAttribute('content')
+      || doc.querySelector('main p')?.textContent
+      || ''
+    ).trim();
+
+    const ogImage = doc.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
+    const bodyImg = doc.querySelector('main img')?.getAttribute('src') || '';
+    const image = ogImage && !ogImage.includes('default-meta-image.png') ? ogImage : bodyImg;
+
+    const tags = (
+      doc.querySelector('meta[name="tags"]')?.getAttribute('content')
+      || doc.querySelector('meta[name="keywords"]')?.getAttribute('content')
+      || ''
+    ).trim();
+
+    const lastModified = resp.headers.get('last-modified') || fallbackLastMod || 0;
+
+    return {
+      path: pathname,
+      title: title || pathname,
+      description,
+      image,
+      tags,
+      lastModified,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Discovers `/blogs/` articles via `/sitemap.xml`.
+ * @param {string} currentPath Normalized current page pathname
+ * @returns {Promise<Array<object>>}
+ */
+async function fetchBlogsFromSitemap(currentPath) {
+  try {
+    const resp = await fetch('/sitemap.xml');
+    if (!resp.ok) return [];
+    const xml = await resp.text();
+    const urlBlocks = [...xml.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((m) => m[1]);
+    const candidates = urlBlocks
+      .map((blockXml) => {
+        const loc = blockXml.match(/<loc>(.*?)<\/loc>/)?.[1]?.trim();
+        const lastmod = blockXml.match(/<lastmod>(.*?)<\/lastmod>/)?.[1]?.trim() || '';
+        if (!loc) return null;
+        try {
+          const path = normalizePath(new URL(loc, window.location.origin).pathname);
+          if (!path.startsWith('/blogs/') || path === '/blogs/index' || path === currentPath) {
+            return null;
+          }
+          return { path, lastmod };
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean)
+      .sort((a, b) => parseLastModified(b.lastmod) - parseLastModified(a.lastmod))
+      .slice(0, SITEMAP_FETCH_LIMIT);
+
+    const entries = await Promise.all(
+      candidates.map(({ path, lastmod }) => fetchBlogPageMeta(path, lastmod)),
+    );
+    return entries.filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Decorates the related-blogs block.
  * @param {Element} block The related-blogs block element
  */
 export default async function decorate(block) {
   const { indexPath, maxCards } = parseBlockOptions(block);
+  const currentPath = normalizePath(window.location.pathname);
 
   let entries = [];
-  try {
-    const resp = await fetch(indexPath);
-    if (!resp.ok) {
-      removeBlockCleanly(block);
-      return;
+  if (indexPath) {
+    try {
+      const resp = await fetch(indexPath);
+      if (resp.ok) {
+        const json = await resp.json();
+        entries = Array.isArray(json.data) ? json.data : [];
+      }
+    } catch {
+      entries = [];
     }
-    const json = await resp.json();
-    entries = Array.isArray(json.data) ? json.data : [];
-  } catch {
+  } else {
+    entries = await fetchBlogsFromSitemap(currentPath);
+  }
+
+  if (!entries.length) {
     removeBlockCleanly(block);
     return;
   }
 
-  const currentPath = normalizePath(window.location.pathname);
   const currentTags = parseTags(getMetadata('tags') || getMetadata('keywords'));
   const currentTagSet = new Set(currentTags.map((tag) => tag.toLowerCase()));
 
